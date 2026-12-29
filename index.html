@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>家庭相册</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:linear-gradient(#d9eff8,#fffaf0 72%);color:#203e54;font:16px system-ui}form{background:#ffffffed;padding:36px 28px 24px;border-radius:26px;width:min(90%,370px);text-align:center;box-shadow:0 14px 44px #37587317}h1{font-size:26px}input,button{width:100%;padding:14px;border-radius:16px;font:inherit}input{border:1px solid #ccd9da}button{margin-top:14px;background:#20475b;color:white;border:0;cursor:pointer}p{font-size:14px;color:#657786}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style>
+<form><div style="font-size:46px">🚜</div><h1>家庭相册</h1><input aria-label="相册密码" placeholder="请输入相册密码" type=password required autocomplete=off><button>打开相册</button><p role=status>输入密码，翻看成长的瞬间</p></form>
+<script>
+const form=document.querySelector('form'),msg=document.querySelector('p')
+let raw
+form.onsubmit=async e=>{
+ e.preventDefault()
+ const [field,btn]=form.elements
+ btn.disabled=true
+ try{
+ const c=crypto.subtle
+ const base=await c.importKey('raw',new TextEncoder().encode(field.value),'PBKDF2',false,['deriveKey'])
+ field.value=''
+ msg.textContent='正在读取加密相册…'
+ if(!raw){
+ const parts=await Promise.all([1,2,3].map(async n=>{let r=await fetch('part'+n+'.bin');if(!r.ok)throw Error();return r.arrayBuffer()}))
+ raw=new Uint8Array(await new Blob(parts).arrayBuffer())
+ }
+ msg.textContent='正在解锁…'
+ const key=await c.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:raw.slice(0,16),iterations:1000000},base,{name:'AES-GCM',length:256},false,['decrypt'])
+ const data=await c.decrypt({name:'AES-GCM',iv:raw.slice(16,28)},key,raw.subarray(28))
+ const frame=document.createElement('iframe')
+ frame.title='家庭相册';frame.srcdoc=new TextDecoder().decode(data)
+ form.replaceWith(frame);raw=null
+ }catch(err){msg.textContent=raw?'密码不正确或文件不完整，请重试':'加载失败，请检查网络并刷新';btn.disabled=false}
+}
+</script></html>
